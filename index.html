@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>STL — Gerador de título, thumb, descrição e pauta de podcast</title>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;1,500&display=swap"
+/>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Montserrat', sans-serif; background: #FAF9F6; }
+  #root { min-height: 100vh; }
+</style>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState } = React;
+
+const PODCASTS = [
+  { id: "the_look", label: "THE LOOK", desc: "fundadoras de marca · seg/qui 12h" },
+  { id: "giro_noticias", label: "Giro de Notícias", desc: "Paris/NY · internacional" },
+  { id: "um_dia_com", label: "Um Dia de Trabalho Com", desc: "bastidores da rotina de um profissional da moda" },
+  { id: "pauta_falada", label: "Pauta Falada", desc: "pauta do site narrada em vídeo no YouTube" },
+];
+
+const EDITORIAS = [
+  { id: "looks", label: "Looks / Styling tips", color: "#DE4985" },
+  { id: "tendencias", label: "Tendências", color: "#42945A" },
+  { id: "beleza", label: "Beleza", color: "#E43E41" },
+  { id: "wellness", label: "Wellness", color: "#71B4C5" },
+  { id: "astrologia", label: "Astrologia", color: "#5333C4" },
+  { id: "comportamento", label: "Comportamento", color: "#F3C264" },
+  { id: "decor", label: "Decor", color: "#E78BBF" },
+];
+
+const STL_COLORS = {
+  red: "#E43E41",
+  pink: "#DE4985",
+  black: "#000000",
+  white: "#FFFFFF",
+};
+
+function CopyButton({ text, label }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+        } catch (e) {}
+        document.body.removeChild(ta);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      style={{
+        background: copied ? STL_COLORS.red : "transparent",
+        color: copied ? "#fff" : STL_COLORS.red,
+        border: `1px solid ${STL_COLORS.red}`,
+        borderRadius: "6px",
+        padding: "5px 12px",
+        fontSize: "12px",
+        fontWeight: 600,
+        cursor: "pointer",
+        fontFamily: "Montserrat, sans-serif",
+        whiteSpace: "nowrap",
+        transition: "all 0.15s",
+      }}
+    >
+      {copied ? "copiado!" : label || "copiar"}
+    </button>
+  );
+}
+
+function SectionCard({ icon, title, color, children, rightSlot }) {
+  return (
+    <div
+      style={{
+        background: "#fff",
+        border: "1px solid #ECE9E4",
+        borderRadius: "14px",
+        padding: "20px 22px",
+        marginBottom: "18px",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: "14px",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div
+            style={{
+              width: "26px",
+              height: "26px",
+              borderRadius: "7px",
+              background: color || STL_COLORS.red,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#fff",
+              fontSize: "13px",
+              fontWeight: 700,
+              fontFamily: "Montserrat, sans-serif",
+              flexShrink: 0,
+            }}
+          >
+            {icon}
+          </div>
+          <h3
+            style={{
+              margin: 0,
+              fontFamily: "Montserrat, sans-serif",
+              fontSize: "15px",
+              fontWeight: 700,
+              color: "#1a1a1a",
+              letterSpacing: "0.2px",
+            }}
+          >
+            {title}
+          </h3>
+        </div>
+        {rightSlot}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function STLPodcastTool() {
+  const [step, setStep] = useState("form");
+  const [transcricao, setTranscricao] = useState("");
+  const [podcast, setPodcast] = useState("the_look");
+  const [convidado, setConvidado] = useState("");
+  const [editoriaSugerida, setEditoriaSugerida] = useState("");
+  const [publi, setPubli] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  const charCount = transcricao.length;
+  const canSubmit = transcricao.trim().length > 200 && !loading;
+
+  async function handleGenerate() {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transcricao,
+          podcast,
+          convidado,
+          editoriaSugerida,
+          publi,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erro na API (" + response.status + ")");
+      }
+
+      setResult(data);
+      setStep("result");
+    } catch (e) {
+      setError(e.message || "Algo deu errado ao gerar o conteúdo. Tente de novo.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function resetAll() {
+    setStep("form");
+    setResult(null);
+    setError("");
+  }
+
+  const fullCopyText = result
+    ? `TÍTULOS\n${result.titulos
+        .map(
+          (t, i) =>
+            `${i + 1}. ${t.titulo}${t.recomendado ? "  ← recomendado (" + t.motivo + ")" : ""}`
+        )
+        .join("\n")}\n\nTHUMBS\n${result.thumbs
+        .map((t, i) => `${i + 1}. ${t}`)
+        .join("\n")}\n\nDESCRIÇÃO YOUTUBE\n${result.descricao_youtube}\n\nDESCRIÇÃO SPOTIFY\n${result.descricao_spotify}\n\nPAUTA PARA O SITE\nTítulo SEO: ${result.pauta.titulo_seo}\nDescrição curta: ${result.pauta.descricao_curta}\nPalavra-chave: ${result.pauta.palavra_chave}\n\n${result.pauta.introducao}\n\n${result.pauta.corpo}${result.pauta.subtitulo_h3 ? "\n\n" + result.pauta.subtitulo_h3 : ""}\n\n[Embed do podcast: ${result.pauta.nota_embed}]\n\n${result.pauta.fechamento}\n\nThe Look Stealers\n\nEditoria: ${result.pauta.editoria}\n\nFoto de capa (SEO)\nArquivo: ${result.pauta.foto_capa.nome_arquivo}\nDescrição: ${result.pauta.foto_capa.descricao_foto}\nAlt: ${result.pauta.foto_capa.texto_alt}\n\nMANYCHAT\n${result.manychat.map((m, i) => `${i + 1}. ${m}`).join("\n\n")}`
+    : "";
+
+  return (
+    <div
+      style={{
+        fontFamily: "Montserrat, sans-serif",
+        background: "#FAF9F6",
+        minHeight: "100%",
+        padding: "0",
+        color: "#1a1a1a",
+      }}
+    >
+      <div
+        style={{
+          background: STL_COLORS.black,
+          padding: "22px 28px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <div>
+          <div
+            style={{
+              fontFamily: "Montserrat, sans-serif",
+              fontWeight: 800,
+              fontSize: "20px",
+              color: "#fff",
+              letterSpacing: "0.5px",
+              lineHeight: 1,
+            }}
+          >
+            STEAL THE LOOK
+          </div>
+          <div
+            style={{
+              fontFamily: "Playfair Display, serif",
+              fontStyle: "italic",
+              fontSize: "13px",
+              color: STL_COLORS.pink,
+              marginTop: "4px",
+            }}
+          >
+            gerador de título, thumb, descrição e pauta — podcasts
+          </div>
+        </div>
+        {step === "result" && (
+          <button
+            onClick={resetAll}
+            style={{
+              background: "transparent",
+              border: `1px solid ${STL_COLORS.pink}`,
+              color: STL_COLORS.pink,
+              borderRadius: "8px",
+              padding: "8px 16px",
+              fontSize: "12px",
+              fontWeight: 700,
+              cursor: "pointer",
+              fontFamily: "Montserrat, sans-serif",
+            }}
+          >
+            + novo episódio
+          </button>
+        )}
+      </div>
+
+      <div style={{ maxWidth: "760px", margin: "0 auto", padding: "28px 24px 60px" }}>
+        {step === "form" && (
+          <>
+            <div style={{ marginBottom: "22px" }}>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  color: "#666",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "8px",
+                }}
+              >
+                Formato do podcast
+              </label>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, 1fr)",
+                  gap: "10px",
+                }}
+              >
+                {PODCASTS.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => setPodcast(p.id)}
+                    style={{
+                      textAlign: "left",
+                      padding: "12px 14px",
+                      borderRadius: "10px",
+                      border:
+                        podcast === p.id
+                          ? `2px solid ${STL_COLORS.red}`
+                          : "1px solid #ECE9E4",
+                      background: podcast === p.id ? "#FFF5F5" : "#fff",
+                      cursor: "pointer",
+                      fontFamily: "Montserrat, sans-serif",
+                    }}
+                  >
+                    <div style={{ fontSize: "13px", fontWeight: 700 }}>{p.label}</div>
+                    <div style={{ fontSize: "11px", color: "#888", marginTop: "2px" }}>
+                      {p.desc}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "14px",
+                marginBottom: "22px",
+              }}
+            >
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    color: "#666",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                    marginBottom: "8px",
+                  }}
+                >
+                  Nome do convidado (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={convidado}
+                  onChange={(e) => setConvidado(e.target.value)}
+                  placeholder="ex: Elisa Zarzur"
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #ECE9E4",
+                    fontSize: "13px",
+                    fontFamily: "Montserrat, sans-serif",
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+              <div>
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    color: "#666",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                    marginBottom: "8px",
+                  }}
+                >
+                  Editoria (opcional)
+                </label>
+                <select
+                  value={editoriaSugerida}
+                  onChange={(e) => setEditoriaSugerida(e.target.value)}
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #ECE9E4",
+                    fontSize: "13px",
+                    fontFamily: "Montserrat, sans-serif",
+                    background: "#fff",
+                    boxSizing: "border-box",
+                  }}
+                >
+                  <option value="">deixar a IA decidir</option>
+                  {EDITORIAS.map((e) => (
+                    <option key={e.id} value={e.label}>
+                      {e.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: "10px" }}>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "#444",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={publi}
+                  onChange={(e) => setPubli(e.target.checked)}
+                  style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                />
+                este episódio é publi (publicidade)
+              </label>
+            </div>
+
+            <div style={{ marginBottom: "8px" }}>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  color: "#666",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "8px",
+                }}
+              >
+                Transcrição do episódio
+              </label>
+              <textarea
+                value={transcricao}
+                onChange={(e) => setTranscricao(e.target.value)}
+                placeholder="Cole aqui a transcrição completa do episódio..."
+                rows={12}
+                style={{
+                  width: "100%",
+                  padding: "14px",
+                  borderRadius: "10px",
+                  border: "1px solid #ECE9E4",
+                  fontSize: "13px",
+                  fontFamily: "Montserrat, sans-serif",
+                  resize: "vertical",
+                  boxSizing: "border-box",
+                  lineHeight: 1.6,
+                }}
+              />
+              <div
+                style={{
+                  fontSize: "11px",
+                  color: charCount > 0 && charCount < 200 ? STL_COLORS.red : "#999",
+                  marginTop: "6px",
+                }}
+              >
+                {charCount.toLocaleString("pt-BR")} caracteres
+                {charCount > 0 && charCount < 200 ? " — cole a transcrição completa" : ""}
+              </div>
+            </div>
+
+            {error && (
+              <div
+                style={{
+                  background: "#FFF0F0",
+                  border: `1px solid ${STL_COLORS.red}`,
+                  color: "#A32D2D",
+                  borderRadius: "8px",
+                  padding: "12px 14px",
+                  fontSize: "13px",
+                  marginBottom: "16px",
+                }}
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              onClick={handleGenerate}
+              disabled={!canSubmit}
+              style={{
+                width: "100%",
+                padding: "15px",
+                borderRadius: "10px",
+                border: "none",
+                background: canSubmit ? STL_COLORS.red : "#E8E5E0",
+                color: canSubmit ? "#fff" : "#999",
+                fontSize: "14px",
+                fontWeight: 700,
+                cursor: canSubmit ? "pointer" : "not-allowed",
+                fontFamily: "Montserrat, sans-serif",
+                letterSpacing: "0.3px",
+                marginTop: "8px",
+              }}
+            >
+              {loading ? "gerando pacote completo..." : "gerar título, thumb, descrição e pauta"}
+            </button>
+          </>
+        )}
+
+        {step === "result" && result && (
+          <>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                marginBottom: "16px",
+              }}
+            >
+              <CopyButton text={fullCopyText} label="copiar tudo" />
+            </div>
+
+            <SectionCard icon="T" title="Título" color={STL_COLORS.red}>
+              {result.titulos.map((t, i) => (
+                <div
+                  key={i}
+                  style={{
+                    padding: "14px",
+                    background: t.recomendado ? "#FFF5F5" : "#FAFAF8",
+                    borderRadius: "8px",
+                    marginBottom: i < result.titulos.length - 1 ? "10px" : 0,
+                    border: t.recomendado
+                      ? `2px solid ${STL_COLORS.red}`
+                      : "1px solid #F0EDE7",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      gap: "10px",
+                    }}
+                  >
+                    <div style={{ flex: 1 }}>
+                      {t.recomendado && (
+                        <div
+                          style={{
+                            fontSize: "10px",
+                            fontWeight: 700,
+                            color: "#fff",
+                            background: STL_COLORS.red,
+                            display: "inline-block",
+                            padding: "2px 8px",
+                            borderRadius: "5px",
+                            textTransform: "uppercase",
+                            letterSpacing: "0.5px",
+                            marginBottom: "6px",
+                          }}
+                        >
+                          recomendado
+                        </div>
+                      )}
+                      <div style={{ fontSize: "15px", fontWeight: 600, marginBottom: "4px" }}>
+                        {t.titulo}
+                      </div>
+                      {t.recomendado && t.motivo && (
+                        <div style={{ fontSize: "12px", color: "#777", lineHeight: 1.5, marginTop: "4px" }}>
+                          {t.motivo}
+                        </div>
+                      )}
+                      <div style={{ fontSize: "11px", color: "#aaa", marginTop: "6px" }}>
+                        {t.titulo.length} caracteres
+                      </div>
+                    </div>
+                    <CopyButton text={t.titulo} />
+                  </div>
+                </div>
+              ))}
+            </SectionCard>
+
+            <SectionCard icon="TH" title="Thumb" color={STL_COLORS.pink}>
+              {result.thumbs.map((t, i) => (
+                <div
+                  key={i}
+                  style={{
+                    padding: "12px 14px",
+                    background: "#FAFAF8",
+                    borderRadius: "8px",
+                    marginBottom: i < result.thumbs.length - 1 ? "8px" : 0,
+                    border: "1px solid #F0EDE7",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "10px",
+                  }}
+                >
+                  <div style={{ fontSize: "14px", fontWeight: 700 }}>"{t}"</div>
+                  <CopyButton text={t} />
+                </div>
+              ))}
+            </SectionCard>
+
+            <SectionCard
+              icon="YT"
+              title="Descrição YouTube"
+              color="#D85A30"
+              rightSlot={<CopyButton text={result.descricao_youtube} />}
+            >
+              <div style={{ fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
+                {result.descricao_youtube}
+              </div>
+              <div style={{ fontSize: "11px", color: "#999", marginTop: "10px" }}>
+                {result.descricao_youtube.split(/\s+/).length} palavras
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              icon="SP"
+              title="Descrição Spotify"
+              color="#1D9E75"
+              rightSlot={<CopyButton text={result.descricao_spotify} />}
+            >
+              <div style={{ fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
+                {result.descricao_spotify}
+              </div>
+              <div style={{ fontSize: "11px", color: "#999", marginTop: "10px" }}>
+                {result.descricao_spotify.split(/\s+/).length} palavras
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              icon="P"
+              title="Pauta para o site (SEO)"
+              color="#5333C4"
+              rightSlot={
+                <CopyButton
+                  text={`${result.pauta.titulo_seo}\n\n${result.pauta.introducao}\n\n${result.pauta.corpo}${result.pauta.subtitulo_h3 ? "\n\n" + result.pauta.subtitulo_h3 : ""}\n\n[Embed do podcast: ${result.pauta.nota_embed}]\n\n${result.pauta.fechamento}\n\nThe Look Stealers`}
+                  label="copiar texto"
+                />
+              }
+            >
+              <div style={{ display: "flex", gap: "16px", marginBottom: "14px" }}>
+                <div
+                  style={{
+                    background: "#F4F2FB",
+                    borderRadius: "6px",
+                    padding: "4px 10px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    color: "#5333C4",
+                  }}
+                >
+                  palavra-chave: {result.pauta.palavra_chave}
+                </div>
+                <div
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    padding: "4px 10px",
+                    borderRadius: "6px",
+                    background: "#FAFAF8",
+                    color:
+                      EDITORIAS.find((e) => e.label === result.pauta.editoria)?.color || "#444",
+                  }}
+                >
+                  {result.pauta.editoria}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  fontSize: "16px",
+                  fontWeight: 700,
+                  marginBottom: "8px",
+                  fontFamily: "Playfair Display, serif",
+                }}
+              >
+                {result.pauta.titulo_seo}
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  gap: "10px",
+                  background: "#FAFAF8",
+                  border: "1px solid #F0EDE7",
+                  borderRadius: "8px",
+                  padding: "10px 12px",
+                  marginBottom: "14px",
+                }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      color: "#888",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.4px",
+                      marginBottom: "3px",
+                    }}
+                  >
+                    Descrição curta
+                  </div>
+                  <div style={{ fontSize: "12px", lineHeight: 1.5 }}>
+                    {result.pauta.descricao_curta}
+                  </div>
+                  <div style={{ fontSize: "10px", color: "#aaa", marginTop: "4px" }}>
+                    {result.pauta.descricao_curta.length} caracteres
+                  </div>
+                </div>
+                <CopyButton text={result.pauta.descricao_curta} />
+              </div>
+
+              <div style={{ fontSize: "13px", lineHeight: 1.7, marginBottom: "12px" }}>
+                {result.pauta.introducao}
+              </div>
+
+              <div style={{ fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-wrap", marginBottom: "12px" }}>
+                {result.pauta.corpo}
+              </div>
+
+              {result.pauta.subtitulo_h3 && (
+                <div style={{ fontSize: "14px", fontWeight: 700, marginBottom: "10px" }}>
+                  {result.pauta.subtitulo_h3}
+                </div>
+              )}
+
+              <div
+                style={{
+                  background: "#FAFAF8",
+                  border: "1px dashed #D6D2C9",
+                  borderRadius: "6px",
+                  padding: "10px 12px",
+                  fontSize: "12px",
+                  color: "#777",
+                  marginBottom: "12px",
+                }}
+              >
+                Embed do podcast: {result.pauta.nota_embed}
+              </div>
+
+              <div style={{ fontSize: "13px", lineHeight: 1.7, marginBottom: "6px" }}>
+                {result.pauta.fechamento}
+              </div>
+
+              <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "16px" }}>
+                The Look Stealers
+              </div>
+
+              <div
+                style={{
+                  background: "#F4F2FB",
+                  borderRadius: "8px",
+                  padding: "12px 14px",
+                }}
+              >
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "#5333C4", textTransform: "uppercase", letterSpacing: "0.4px", marginBottom: "6px" }}>
+                  Foto de capa (SEO)
+                </div>
+                <div style={{ fontSize: "12px", marginBottom: "4px" }}>
+                  <strong style={{ fontWeight: 600 }}>Nome do arquivo:</strong>{" "}
+                  <code style={{ background: "#fff", padding: "1px 6px", borderRadius: "4px", fontSize: "11px" }}>
+                    {result.pauta.foto_capa.nome_arquivo}
+                  </code>
+                </div>
+                <div style={{ fontSize: "12px", marginBottom: "4px" }}>
+                  <strong style={{ fontWeight: 600 }}>Descrição da foto:</strong> {result.pauta.foto_capa.descricao_foto}
+                </div>
+                <div style={{ fontSize: "12px" }}>
+                  <strong style={{ fontWeight: 600 }}>Alt (SEO):</strong> {result.pauta.foto_capa.texto_alt}
+                </div>
+                <div style={{ fontSize: "11px", color: "#888", marginTop: "6px" }}>
+                  proporção 3:4 · capa 1000×1000px
+                </div>
+              </div>
+            </SectionCard>
+
+            <SectionCard icon="MC" title="Manychat (DM)" color="#888">
+              {result.manychat.map((m, i) => (
+                <div
+                  key={i}
+                  style={{
+                    padding: "12px 14px",
+                    background: "#FAFAF8",
+                    borderRadius: "8px",
+                    marginBottom: i < result.manychat.length - 1 ? "8px" : 0,
+                    border: "1px solid #F0EDE7",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: "10px",
+                  }}
+                >
+                  <div style={{ fontSize: "13px", lineHeight: 1.7, whiteSpace: "pre-wrap", flex: 1 }}>
+                    {m}
+                  </div>
+                  <CopyButton text={m} />
+                </div>
+              ))}
+            </SectionCard>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<STLPodcastTool />);
+</script>
+</body>
+</html>
