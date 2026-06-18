@@ -20,7 +20,7 @@
 <body>
 <div id="root"></div>
 
-<script type="text/babel" data-presets="react">
+<script type="text/plain" id="app-source">
 const { useState } = React;
 
 const PODCASTS = [
@@ -799,6 +799,25 @@ function STLPodcastTool() {
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<STLPodcastTool />);
+</script>
+
+<script>
+  // Bootstrap manual: o código acima fica em type="text/plain" para o navegador
+  // não tentar executá-lo como JS puro. Aqui pegamos esse texto, transformamos
+  // com o Babel Standalone forçando o runtime "classic" (React.createElement),
+  // e só então executamos. Isso evita que o Babel injete "import ... from
+  // 'react/jsx-runtime'" no topo do código (comportamento padrão do automatic
+  // runtime), o que quebra silenciosamente em uma tag de script comum e causa
+  // tela branca sem erro visível.
+  (function () {
+    var source = document.getElementById("app-source").textContent;
+    var transformed = Babel.transform(source, {
+      presets: [["react", { runtime: "classic" }]],
+    }).code;
+    var script = document.createElement("script");
+    script.text = transformed;
+    document.body.appendChild(script);
+  })();
 </script>
 </body>
 </html>
