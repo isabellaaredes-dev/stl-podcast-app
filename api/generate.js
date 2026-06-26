@@ -60,13 +60,33 @@ Estrutura obrigatória da pauta (gerar o texto completo de cada parte, pronto pa
 - Descrição curta do site: até 150 caracteres, resumindo o gancho da pauta de forma atrativa — vai ser usada como meta descrição/resumo nos cards e buscadores. Precisa funcionar isolada, sem depender do resto do texto.
 - Palavra-chave principal de SEO (a frase exata que a pauta deve ranquear).
 - Introdução (h1/lead): 2-3 frases que abrem a pauta, com a palavra-chave logo na primeira frase, usando "para" (nunca "pra"), conectando o gancho do episódio ao interesse da leitora.
-- Corpo do texto: 2-3 parágrafos completos e prontos para publicar, expandindo o tema com a riqueza da transcrição, citando o convidado em aspas quando relevante, mencionando marcas sem aspas e nomes de produtos/campanhas com aspas. Evitar travessão (—); usar pontuação simples, vírgulas ou dois pontos para conectar ideias, reservando o travessão para no máximo uma ocorrência se for realmente necessário. Inserir de forma natural variações da palavra-chave (sinônimos de busca) ao longo do texto.
+- Corpo do texto: texto jornalístico completo, pronto para publicar em portal de notícias, seguindo estas diretrizes editoriais obrigatórias:
+  (1) Fidelidade ao áudio: use apenas informações, dados e histórias que o convidado efetivamente mencionou na transcrição. Não invente, não extrapole, não complete com suposições.
+  (2) Organização temática: agrupe as informações por blocos de sentido (ex: história da empresa, desafios enfrentados, diferenciais, próximos passos) em vez de seguir a ordem cronológica da entrevista. Cada parágrafo deve ter uma ideia central clara.
+  (3) Fluidez de leitura: transições naturais entre parágrafos, frases variando em extensão, sem repetição de palavras próximas e sem início de parágrafo com a mesma estrutura.
+  (4) Falas de destaque: as frases mais impactantes, reveladoras ou representativas do convidado devem ser transcritas entre aspas de forma completa e fiel, sem corte de sentido. Não parafraseie o que for melhor citado diretamente.
+  (5) Evitar travessão (—): usar pontuação simples, vírgulas ou dois pontos para conectar ideias, reservando o travessão para no máximo uma ocorrência se for realmente necessário.
+  (6) Variações de SEO: inserir de forma natural sinônimos e variações da palavra-chave ao longo do texto.
+  Estrutura sugerida: 3 a 4 parágrafos, cada um com 4 a 6 linhas.
 - Subtítulo (h3) intermediário, se o conteúdo permitir dividir em mais de um bloco.
 - Nota sobre o embed do podcast: uma frase indicando onde e como embedar o player/vídeo do episódio dentro do texto (ex: "logo após a introdução" ou "ao final do segundo parágrafo").
 - Fechamento: 1-2 frases conectando o tema ao dia a dia da leitora, terminando em pergunta retórica.
 - Assinatura: "The Look Stealers".
 - Editoria: [Looks / Tendências / Beleza / Comportamento / Wellness / Astrologia / Decor].
 - Foto de capa (SEO): nome do arquivo sugerido (formato palavra-chave-subtitulo, em minúsculo e com hífen, ex: "podcast-nome-do-convidado-tema"), proporção 3:4 (capa 1000x1000px), descrição do que a foto deve mostrar, e texto alt otimizado para SEO contendo a palavra-chave principal.
+
+--- LEGENDA INSTAGRAM ---
+Gerar 2 opções de legenda para o post de feed do Instagram sobre o episódio. Seguir rigorosamente o manual de social da STL:
+- Tom feminino, plural, conversacional ("pra", não "para").
+- Abertura por observação, dado ou pergunta — nunca "frase de efeito" genérica ou hype.
+- A legenda complementa o visual/carousel, nunca resume ou repete o conteúdo da thumbnail.
+- Evitar: "incrível", "perfeito", "imperdível", travessão, excesso de pontuação, frases prontas com IA.
+- Humor só se parecer "comentário com uma amiga", nunca performático.
+- CTA obrigatório conforme tipo: se for vídeo/reels = "dá o play", se tiver Manychat = "comenta [palavra-chave]", se for carrossel = "desliza". Para podcast, usar o CTA de Manychat.
+- Máximo 1 emoji, sempre no final da frase, nunca no meio.
+- Fechar com #STEALTHELOOK colado diretamente após o ponto final da última frase, sem quebra de linha.
+- Colaboradores e convidados mencionados em 3ª pessoa com @handle (ex: "nossa convidada @handle").
+- Nunca usar travessão (—).
 
 --- MANYCHAT ---
 É uma DM, e o tom é sagaz, brincalhão, com uma pitada de piadinha/ironia leve — não é uma descrição informativa, é uma cutucada divertida que faz a pessoa querer clicar imediatamente. Use o tom dos exemplos abaixo como referência exata de registro (irreverente, com emoji pontual, frase curta e provocadora):
@@ -86,6 +106,7 @@ Responda APENAS com um JSON válido, sem markdown, sem texto antes ou depois, no
     {"titulo": "...", "recomendado": false}
   ],
   "thumbs": ["...", "...", "..."],
+  "legenda_instagram": ["...", "..."],
   "descricao_youtube": "...",
   "descricao_spotify": "...",
   "pauta": {
@@ -107,11 +128,11 @@ Responda APENAS com um JSON válido, sem markdown, sem texto antes ou depois, no
   "manychat": ["...", "...", "..."]
 }
 
-Apenas um dos 3 títulos deve ter "recomendado": true, com "motivo" preenchido (1 linha curta). Os outros dois devem ter "recomendado": false e omitir o campo "motivo". O campo "descricao_curta" deve ter no máximo 150 caracteres. O campo "manychat" deve ser um array com exatamente 3 opções de texto.`;
+Apenas um dos 3 títulos deve ter "recomendado": true, com "motivo" preenchido (1 linha curta). Os outros dois devem ter "recomendado": false e omitir o campo "motivo". O campo "descricao_curta" deve ter no máximo 150 caracteres. O campo "manychat" deve ser um array com exatamente 3 opções. O campo "legenda_instagram" deve ser um array com exatamente 2 opções de legenda completa.`;
 
-function buildUserPrompt({ transcricao, podcast, convidado, editoriaSugerida, publi }) {
+function buildUserPrompt({ transcricao, podcast, convidado, editoriaSugerida, publi, feedback, resultadoAnterior }) {
   const podcastLabel = PODCAST_LABELS[podcast] || podcast || "";
-  return `PODCAST: ${podcastLabel}
+  const base = `PODCAST: ${podcastLabel}
 NOME DO CONVIDADO (se souber, confirme/corrija pela transcrição): ${convidado || "identificar pela transcrição"}
 EDITORIA SUGERIDA PELO USUÁRIO (use como pista, mas pode ajustar se a transcrição indicar outra): ${editoriaSugerida || "a definir pela transcrição"}
 É CONTEÚDO PUBLI (publicidade)? ${publi ? "Sim — incluir #MarcaBySTL *publicidade na hashtag final do YouTube" : "Não"}
@@ -119,7 +140,21 @@ EDITORIA SUGERIDA PELO USUÁRIO (use como pista, mas pode ajustar se a transcri�
 TRANSCRIÇÃO DO EPISÓDIO:
 """
 ${transcricao}
-"""
+"""`;
+
+  if (feedback && resultadoAnterior) {
+    return `${base}
+
+=== RESULTADO ANTERIOR (que você gerou) ===
+${JSON.stringify(resultadoAnterior, null, 2)}
+
+=== FEEDBACK E DIRECIONAMENTOS DA EDITORA ===
+${feedback}
+
+Com base no feedback acima, regere o pacote COMPLETO aplicando os ajustes solicitados. Mantenha o que não foi criticado e melhore o que foi apontado. Retorne apenas o JSON especificado.`;
+  }
+
+  return `${base}
 
 Gere o pacote completo seguindo o manual e retorne apenas o JSON especificado.`;
 }
@@ -146,14 +181,14 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { transcricao, podcast, convidado, editoriaSugerida, publi } = req.body || {};
+    const { transcricao, podcast, convidado, editoriaSugerida, publi, feedback, resultadoAnterior } = req.body || {};
 
     if (!transcricao || transcricao.trim().length < 200) {
       res.status(400).json({ error: "Transcrição ausente ou muito curta (mínimo 200 caracteres)" });
       return;
     }
 
-    const userPrompt = buildUserPrompt({ transcricao, podcast, convidado, editoriaSugerida, publi });
+    const userPrompt = buildUserPrompt({ transcricao, podcast, convidado, editoriaSugerida, publi, feedback, resultadoAnterior });
 
     const anthropicResponse = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -164,7 +199,7 @@ module.exports = async function handler(req, res) {
       },
       body: JSON.stringify({
         model: "claude-sonnet-4-6",
-        max_tokens: 4000,
+        max_tokens: 5000,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: userPrompt }],
       }),
